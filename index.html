@@ -1,0 +1,360 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>えもラン風 RUN GAME</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f8eaff;
+  font-family: sans-serif;
+  text-align: center;
+  color: #65436e;
+}
+h1 { margin: 18px 0 5px; }
+.sub { font-size: 13px; margin-bottom: 15px; }
+.game {
+  width: min(94vw, 850px);
+  margin: auto;
+  background: white;
+  padding: 10px;
+  border-radius: 20px;
+  box-shadow: 0 8px 25px #b68acb55;
+}
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 13px;
+  background: #bdeeff;
+  touch-action: manipulation;
+}
+.info {
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 0;
+  font-weight: bold;
+}
+button {
+  border: 0;
+  background: #ff80b5;
+  color: white;
+  font-size: 18px;
+  font-weight: bold;
+  padding: 13px 35px;
+  border-radius: 30px;
+  cursor: pointer;
+  margin: 8px;
+}
+button:active { transform: scale(.96); }
+.help { font-size: 13px; padding: 10px; }
+</style>
+</head>
+<body>
+
+<h1>🌈 EMO RUN 🌈</h1>
+<div class="sub">走って！ジャンプして！コインを集めよう！</div>
+
+<div class="game">
+  <canvas id="game" width="800" height="400"></canvas>
+  <div class="info">
+    <span>⭐ SCORE: <span id="score">0</span></span>
+    <span>🪙 COIN: <span id="coins">0</span></span>
+    <span>🏆 BEST: <span id="best">0</span></span>
+  </div>
+  <button id="start">ゲームスタート！</button>
+  <div class="help">SPACE / ↑ / タップ でジャンプ！</div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const scoreText = document.getElementById("score");
+const coinText = document.getElementById("coins");
+const bestText = document.getElementById("best");
+const startButton = document.getElementById("start");
+
+let best = Number(localStorage.getItem("emoBest") || 0);
+bestText.textContent = best;
+
+let running = false;
+let gameOver = false;
+let score = 0;
+let coins = 0;
+let speed = 5;
+let frame = 0;
+let obstacles = [];
+let coinItems = [];
+let clouds = [];
+
+const player = {
+  x: 100,
+  y: 280,
+  w: 42,
+  h: 55,
+  vy: 0,
+  grounded: true
+};
+
+for (let i = 0; i < 6; i++) {
+  clouds.push({
+    x: i * 170,
+    y: 40 + Math.random() * 100,
+    s: 0.7 + Math.random() * 0.5
+  });
+}
+
+function jump() {
+  if (!running) {
+    if (gameOver) return;
+    return;
+  }
+  if (player.grounded) {
+    player.vy = -14;
+    player.grounded = false;
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") {
+    e.preventDefault();
+    jump();
+  }
+});
+
+canvas.addEventListener("pointerdown", jump);
+
+startButton.addEventListener("click", () => {
+  if (running) return;
+  reset();
+});
+
+function reset() {
+  score = 0;
+  coins = 0;
+  speed = 5;
+  frame = 0;
+  obstacles = [];
+  coinItems = [];
+  player.y = 280;
+  player.vy = 0;
+  player.grounded = true;
+  running = true;
+  gameOver = false;
+  startButton.textContent = "プレイ中！";
+}
+
+function drawPlayer() {
+  const x = player.x;
+  const y = player.y;
+
+  // からだ
+  ctx.fillStyle = "#ff91bd";
+  ctx.beginPath();
+  ctx.roundRect(x, y, player.w, player.h, 14);
+  ctx.fill();
+
+  // ほっぺ
+  ctx.fillStyle = "#ff5c92";
+  ctx.beginPath();
+  ctx.arc(x + 10, y + 30, 5, 0, Math.PI * 2);
+  ctx.arc(x + 32, y + 30, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 目
+  ctx.fillStyle = "#55334d";
+  ctx.beginPath();
+  ctx.arc(x + 14, y + 20, 3, 0, Math.PI * 2);
+  ctx.arc(x + 29, y + 20, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 足
+  ctx.strokeStyle = "#55334d";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x + 12, y + 51);
+  ctx.lineTo(x + 8, y + 57);
+  ctx.moveTo(x + 30, y + 51);
+  ctx.lineTo(x + 35, y + 57);
+  ctx.stroke();
+}
+
+function drawBackground() {
+  ctx.fillStyle = "#bdeeff";
+  ctx.fillRect(0, 0, 800, 400);
+
+  // 太陽
+  ctx.fillStyle = "#fff1a6";
+  ctx.beginPath();
+  ctx.arc(690, 75, 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 雲
+  clouds.forEach(c => {
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 19*c.s, 0, Math.PI*2);
+    ctx.arc(c.x+22*c.s, c.y-8*c.s, 23*c.s, 0, Math.PI*2);
+    ctx.arc(c.x+45*c.s, c.y, 18*c.s, 0, Math.PI*2);
+    ctx.fill();
+
+    if (running) {
+      c.x -= speed * .25;
+      if (c.x < -100) c.x = 850;
+    }
+  });
+
+  // 地面
+  ctx.fillStyle = "#a5e9a4";
+  ctx.fillRect(0, 340, 800, 60);
+
+  ctx.fillStyle = "#70cd83";
+  ctx.fillRect(0, 340, 800, 7);
+
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 30; i++) {
+    ctx.fillRect((i*45 - frame*speed%45), 365, 15, 4);
+  }
+}
+
+function addItems() {
+  if (frame % 95 === 0) {
+    obstacles.push({
+      x: 820,
+      y: 305,
+      w: 32,
+      h: 35
+    });
+  }
+
+  if (frame % 70 === 0) {
+    coinItems.push({
+      x: 820,
+      y: 235 + Math.random()*45,
+      r: 12
+    });
+  }
+}
+
+function drawItems() {
+  obstacles.forEach(o => {
+    o.x -= speed;
+
+    ctx.fillStyle = "#9c72d8";
+    ctx.beginPath();
+    ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "18px sans-serif";
+    ctx.fillText("✦", o.x+7, o.y+24);
+
+    if (
+      player.x+player.w-8 > o.x+5 &&
+      player.x+8 < o.x+o.w-5 &&
+      player.y+player.h-5 > o.y+5
+    ) {
+      endGame();
+    }
+  });
+
+  coinItems.forEach(c => {
+    c.x -= speed;
+
+    ctx.fillStyle = "#ffcf4a";
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#efa52b";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    if (
+      Math.abs(player.x+20-c.x) < 35 &&
+      Math.abs(player.y+25-c.y) < 40
+    ) {
+      c.collected = true;
+      coins++;
+      coinText.textContent = coins;
+    }
+  });
+
+  obstacles = obstacles.filter(o => o.x > -50);
+  coinItems = coinItems.filter(c => c.x > -30 && !c.collected);
+}
+
+function endGame() {
+  running = false;
+  gameOver = true;
+
+  if (score > best) {
+    best = score;
+    localStorage.setItem("emoBest", best);
+    bestText.textContent = best;
+  }
+
+  startButton.textContent = "もう一度プレイ！";
+}
+
+function drawMessage() {
+  if (!running) {
+    ctx.fillStyle = "#65436e";
+    ctx.textAlign = "center";
+
+    ctx.font = "bold 32px sans-serif";
+    ctx.fillText(
+      gameOver ? "GAME OVER!" : "EMO RUN!",
+      400, 165
+    );
+
+    ctx.font = "18px sans-serif";
+    ctx.fillText(
+      gameOver ? "SCORE: " + score : "ボタンを押してスタート！",
+      400, 205
+    );
+    ctx.textAlign = "left";
+  }
+}
+
+function update() {
+  ctx.clearRect(0, 0, 800, 400);
+
+  drawBackground();
+
+  if (running) {
+    frame++;
+
+    player.vy += 0.7;
+    player.y += player.vy;
+
+    if (player.y >= 280) {
+      player.y = 280;
+      player.vy = 0;
+      player.grounded = true;
+    }
+
+    if (frame % 5 === 0) {
+      score++;
+      scoreText.textContent = score;
+    }
+
+    speed = Math.min(5 + score/250, 12);
+
+    addItems();
+    drawItems();
+  }
+
+  drawPlayer();
+  drawMessage();
+
+  requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
