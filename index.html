@@ -4,66 +4,85 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>EMO RUN PLUS</title>
+<title>EMO RUN PLUS 2.0</title>
 <style>
 *{box-sizing:border-box}
 body{
  margin:0;
+ padding:12px;
  background:#f8eaff;
- text-align:center;
- font-family:sans-serif;
  color:#65436e;
+ font-family:sans-serif;
+ text-align:center;
 }
-h1{margin:18px}
+h1{margin:8px;font-size:26px}
 .game{
- width:min(94vw,850px);
+ width:min(96vw,900px);
  margin:auto;
- background:white;
  padding:10px;
+ background:white;
  border-radius:20px;
+ box-shadow:0 6px 20px #d8b9e6;
 }
 canvas{
- width:100%;
  display:block;
+ width:100%;
  border-radius:12px;
+ background:#bdeeff;
  touch-action:manipulation;
 }
-.info{
- display:flex;
- justify-content:space-around;
- padding:12px;
+.hud{
+ display:grid;
+ grid-template-columns:1fr 1fr 1fr;
+ gap:6px;
+ padding:12px 4px;
  font-weight:bold;
 }
+.stat{
+ background:#fff0f8;
+ padding:9px 3px;
+ border-radius:12px;
+}
+#score{
+ font-size:23px;
+ color:#ed5b9b;
+}
 button{
- background:#ff80b5;
- color:white;
  border:0;
  border-radius:30px;
- padding:14px 35px;
+ background:#ff80b5;
+ color:white;
+ padding:14px 30px;
  font-size:18px;
  font-weight:bold;
 }
-.help{font-size:13px;padding:10px}
+.help{
+ font-size:13px;
+ padding:12px 4px;
+ line-height:1.8;
+}
 </style>
 </head>
 <body>
 
-<h1>🌈 EMO RUN PLUS 🌈</h1>
+<h1>🌈 EMO RUN PLUS 2.0 🌈</h1>
 
 <div class="game">
-<canvas id="game" width="800" height="400"></canvas>
+ <canvas id="game" width="800" height="450"></canvas>
 
-<div class="info">
-<span>⭐ <b id="score">0</b></span>
-<span>🪙 <b id="coins">0</b></span>
-<span>👾 <b id="kills">0</b></span>
-<span>🏆 <b id="best">0</b></span>
-</div>
+ <div class="hud">
+  <div class="stat">⭐ SCORE<br><span id="score">0</span></div>
+  <div class="stat">🪙 COIN<br><span id="coins">0</span></div>
+  <div class="stat">👾 KILL<br><span id="kills">0</span></div>
+ </div>
 
-<button id="start">ゲームスタート！</button>
-<div class="help">
-SPACE・↑・タップでジャンプ！敵を上から踏もう！
-</div>
+ <button id="start">ゲームスタート！</button>
+
+ <div class="help">
+  SPACE・↑・タップ：ジャンプ<br>
+  空中でもう一度タップ：二段ジャンプ！<br>
+  敵を上から踏んで倒そう！
+ </div>
 </div>
 
 <script>
@@ -71,25 +90,43 @@ const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
 const $=id=>document.getElementById(id);
 
-let running=false,over=false,frame=0;
-let score=0,coins=0,kills=0,speed=5;
+const W=800,H=450;
+const GROUND=370;
+
+let running=false;
+let over=false;
+let frame=0;
+let score=0;
+let coins=0;
+let kills=0;
+let speed=5;
+let stage=1;
+let camera=0;
 
 let best=Number(localStorage.getItem("emoBest")||0);
-$("best").textContent=best;
 
 const player={
- x:110,y:285,w:42,h:55,
- vy:0,grounded:true
+ x:120,y:GROUND-55,
+ w:42,h:55,
+ vy:0,
+ jumps:0,
+ maxJumps:2,
+ grounded:true
 };
 
 let enemies=[];
 let holes=[];
 let platforms=[];
 let coinItems=[];
+let particles=[];
 let clouds=[];
 
-for(let i=0;i<6;i++){
- clouds.push({x:i*170,y:45+Math.random()*90});
+for(let i=0;i<7;i++){
+ clouds.push({
+  x:i*150,
+  y:40+Math.random()*100,
+  s:0.7+Math.random()*0.6
+ });
 }
 
 function reset(){
@@ -98,14 +135,17 @@ function reset(){
  coins=0;
  kills=0;
  speed=5;
+ stage=1;
 
  enemies=[];
  holes=[];
  platforms=[];
  coinItems=[];
+ particles=[];
 
- player.y=285;
+ player.y=GROUND-player.h;
  player.vy=0;
+ player.jumps=0;
  player.grounded=true;
 
  running=true;
@@ -124,16 +164,18 @@ $("start").onclick=()=>{
 function jump(){
  if(!running)return;
 
- if(player.grounded){
-  player.vy=-14;
+ if(player.jumps<2){
+  player.vy=player.jumps===0?-14:-12;
+  player.jumps++;
   player.grounded=false;
+  makeParticles(player.x+20,player.y+player.h,"#ff91bd",5);
  }
 }
 
 document.addEventListener("keydown",e=>{
  if(e.code==="Space"||e.code==="ArrowUp"){
   e.preventDefault();
-  jump();
+  if(!e.repeat)jump();
  }
 });
 
@@ -148,118 +190,192 @@ function endGame(){
  if(score>best){
   best=score;
   localStorage.setItem("emoBest",best);
-  $("best").textContent=best;
  }
 
  $("start").textContent="もう一度プレイ！";
 }
 
+function makeParticles(x,y,color,count){
+ for(let i=0;i<count;i++){
+  particles.push({
+   x,y,
+   vx:(Math.random()-.5)*7,
+   vy:-Math.random()*5-1,
+   life:30,
+   color
+  });
+ }
+}
+
 function spawn(){
- if(frame%150===0){
+ // 敵
+ if(frame%125===0){
   enemies.push({
-   x:830,y:307,w:38,h:33,alive:true
+   x:850,y:GROUND-33,
+   w:38,h:33,
+   alive:true
   });
  }
 
- if(frame%240===0){
-  holes.push({x:830,w:85});
+ // 落とし穴
+ if(frame%230===0){
+  holes.push({
+   x:850,
+   w:85+Math.random()*35
+  });
  }
 
- if(frame%210===0){
-  platforms.push({x:830,y:220,w:130,h:14});
+ // 空中足場
+ if(frame%190===0){
+  let py=220+Math.random()*55;
+  platforms.push({
+   x:850,
+   y:py,
+   w:130+Math.random()*50,
+   h:15
+  });
  }
 
- if(frame%75===0){
+ // コイン
+ if(frame%55===0){
   coinItems.push({
-   x:830,y:220+Math.random()*65
+   x:850,
+   y:185+Math.random()*115,
+   collected:false
   });
  }
 }
 
 function background(){
- ctx.fillStyle="#bdeeff";
- ctx.fillRect(0,0,800,400);
+ // ステージごとに背景色変更
+ let colors=[
+  ["#aeeaff","#fff1a6"],
+  ["#ffc9e8","#ffe8a6"],
+  ["#c6c5ff","#fff1c4"],
+  ["#a9f0dc","#fff0a6"]
+ ];
 
- ctx.fillStyle="#fff1a6";
+ let color=colors[(stage-1)%colors.length];
+
+ ctx.fillStyle=color[0];
+ ctx.fillRect(0,0,W,H);
+
+ // 太陽
+ ctx.fillStyle=color[1];
  ctx.beginPath();
- ctx.arc(690,75,38,0,Math.PI*2);
+ ctx.arc(690,75,40,0,Math.PI*2);
  ctx.fill();
 
+ // 雲
  clouds.forEach(c=>{
   ctx.fillStyle="white";
   ctx.beginPath();
-  ctx.arc(c.x,c.y,19,0,Math.PI*2);
-  ctx.arc(c.x+22,c.y-8,23,0,Math.PI*2);
-  ctx.arc(c.x+45,c.y,18,0,Math.PI*2);
+  ctx.arc(c.x,c.y,20*c.s,0,Math.PI*2);
+  ctx.arc(c.x+22*c.s,c.y-10*c.s,24*c.s,0,Math.PI*2);
+  ctx.arc(c.x+45*c.s,c.y,19*c.s,0,Math.PI*2);
   ctx.fill();
 
   if(running){
    c.x-=speed*.25;
-   if(c.x<-70)c.x=850;
+   if(c.x<-80)c.x=850;
   }
  });
 
+ // 遠くの丘
+ ctx.fillStyle="#a4dca5";
+ ctx.beginPath();
+ ctx.moveTo(0,320);
+ for(let x=0;x<=800;x+=40){
+  ctx.lineTo(x,290+Math.sin((x+frame*1.5)/65)*23);
+ }
+ ctx.lineTo(800,370);
+ ctx.lineTo(0,370);
+ ctx.fill();
+
+ // 地面
  let gaps=holes.filter(h=>h.x<800&&h.x+h.w>0);
  gaps.sort((a,b)=>a.x-b.x);
 
  let cursor=0;
- ctx.fillStyle="#a5e9a4";
 
- for(const h of gaps){
+ ctx.fillStyle="#9be18e";
+
+ for(let h of gaps){
   let left=Math.max(0,h.x);
   if(left>cursor){
-   ctx.fillRect(cursor,340,left-cursor,60);
+   ctx.fillRect(cursor,GROUND,left-cursor,H-GROUND);
   }
   cursor=Math.max(cursor,h.x+h.w);
  }
 
- if(cursor<800){
-  ctx.fillRect(cursor,340,800-cursor,60);
+ if(cursor<W){
+  ctx.fillRect(cursor,GROUND,W-cursor,H-GROUND);
  }
 
- ctx.fillStyle="#70cd83";
- for(const h of gaps){
-  if(h.x>0){
-   ctx.fillRect(
-    Math.max(0,h.x),340,
-    Math.min(h.w,800-h.x),7
-   );
+ // 草の表面
+ ctx.fillStyle="#58bd70";
+ cursor=0;
+
+ for(let h of gaps){
+  let left=Math.max(0,h.x);
+  if(left>cursor){
+   ctx.fillRect(cursor,GROUND,left-cursor,9);
   }
+  cursor=Math.max(cursor,h.x+h.w);
  }
 
- if(gaps.length===0){
-  ctx.fillRect(0,340,800,7);
+ if(cursor<W){
+  ctx.fillRect(cursor,GROUND,W-cursor,9);
  }
 
- ctx.fillStyle="white";
+ // 地面の模様
+ ctx.fillStyle="#ffffff";
  for(let i=0;i<25;i++){
   let x=(i*45-frame*speed%45);
   if(!gaps.some(h=>x>h.x&&x<h.x+h.w)){
-   ctx.fillRect(x,365,15,4);
+   ctx.fillRect(x,GROUND+30,15,4);
   }
  }
+
+ // 穴の中
+ gaps.forEach(h=>{
+  ctx.fillStyle="#59476c";
+  ctx.fillRect(Math.max(0,h.x),GROUND,
+   Math.min(h.w,W-Math.max(0,h.x)),80);
+ });
 }
 
 function drawPlayer(){
- let x=player.x,y=player.y;
+ let x=player.x;
+ let y=player.y;
 
+ // 影
+ ctx.fillStyle="rgba(90,60,100,.15)";
+ ctx.beginPath();
+ ctx.ellipse(x+21,GROUND+4,24,6,0,0,Math.PI*2);
+ ctx.fill();
+
+ // キャラ
  ctx.fillStyle="#ff91bd";
  ctx.beginPath();
  ctx.roundRect(x,y,player.w,player.h,14);
  ctx.fill();
 
+ // ほっぺ
  ctx.fillStyle="#ff5c92";
  ctx.beginPath();
  ctx.arc(x+10,y+30,5,0,Math.PI*2);
  ctx.arc(x+32,y+30,5,0,Math.PI*2);
  ctx.fill();
 
+ // 目
  ctx.fillStyle="#55334d";
  ctx.beginPath();
  ctx.arc(x+14,y+20,3,0,Math.PI*2);
  ctx.arc(x+29,y+20,3,0,Math.PI*2);
  ctx.fill();
 
+ // 足
  ctx.strokeStyle="#55334d";
  ctx.lineWidth=4;
  ctx.beginPath();
@@ -268,20 +384,28 @@ function drawPlayer(){
  ctx.moveTo(x+30,y+51);
  ctx.lineTo(x+35,y+57);
  ctx.stroke();
+
+ // 二段ジャンプの残り表示
+ if(player.jumps===1&&!player.grounded){
+  ctx.fillStyle="#fff";
+  ctx.font="bold 12px sans-serif";
+  ctx.fillText("DOUBLE!",x-2,y-10);
+ }
 }
 
-// 敵と踏みつけ判定
 function drawEnemies(){
  enemies.forEach(e=>{
   if(!e.alive)return;
 
   e.x-=speed;
 
+  // 敵本体
   ctx.fillStyle="#9c72d8";
   ctx.beginPath();
   ctx.roundRect(e.x,e.y,e.w,e.h,12);
   ctx.fill();
 
+  // 目
   ctx.fillStyle="white";
   ctx.beginPath();
   ctx.arc(e.x+11,e.y+12,5,0,Math.PI*2);
@@ -296,28 +420,27 @@ function drawEnemies(){
    player.x+player.w-5>e.x+5&&
    player.x+5<e.x+e.w-5;
 
-  const previousBottom=
-   player.y+player.h-player.vy;
+  const bottom=player.y+player.h;
+  const previousBottom=bottom-player.vy;
 
-  const currentBottom=
-   player.y+player.h;
-
+  // 頭から踏んだか
   const stomp=
    horizontal&&
    player.vy>0&&
-   previousBottom<=e.y+8&&
-   currentBottom>=e.y;
+   previousBottom<=e.y+9&&
+   bottom>=e.y;
 
   const sideHit=
    horizontal&&
-   player.y+player.h>e.y+8&&
+   player.y+player.h>e.y+9&&
    player.y<e.y+e.h;
 
-  if(stomp&&e.alive){
+  if(stomp){
    e.alive=false;
 
    player.y=e.y-player.h;
-   player.vy=-13;
+   player.vy=-15;
+   player.jumps=1;
    player.grounded=false;
 
    kills++;
@@ -326,7 +449,9 @@ function drawEnemies(){
    $("kills").textContent=kills;
    $("score").textContent=score;
 
-  }else if(sideHit&&e.alive){
+   makeParticles(e.x+19,e.y,"#d6a2ff",12);
+
+  }else if(sideHit){
    endGame();
   }
  });
@@ -338,20 +463,33 @@ function drawPlatforms(){
  platforms.forEach(p=>{
   p.x-=speed;
 
-  ctx.fillStyle="#b47b50";
+  // 足場の側面
+  ctx.fillStyle="#a56d43";
   ctx.fillRect(p.x,p.y,p.w,p.h);
 
-  ctx.fillStyle="#70cd83";
+  // 草
+  ctx.fillStyle="#55bd69";
   ctx.fillRect(p.x,p.y,p.w,6);
 
-  let oldBottom=player.y+player.h-player.vy;
+  // 模様
+  ctx.fillStyle="#d89c69";
+  for(let x=p.x+10;x<p.x+p.w-5;x+=25){
+   ctx.fillRect(x,p.y+8,8,3);
+  }
 
-  if(player.vy>=0&&oldBottom<=p.y+3&&
-     player.y+player.h>=p.y&&
+  const oldBottom=player.y+player.h-player.vy;
+  const newBottom=player.y+player.h;
+
+  // 上から足場に着地
+  if(player.vy>=0&&
+     oldBottom<=p.y+4&&
+     newBottom>=p.y&&
      player.x+player.w>p.x&&
      player.x<p.x+p.w){
+
    player.y=p.y-player.h;
    player.vy=0;
+   player.jumps=0;
    player.grounded=true;
   }
  });
@@ -363,29 +501,61 @@ function drawCoins(){
  coinItems.forEach(c=>{
   c.x-=speed;
 
+  if(c.collected)return;
+
+  let pulse=Math.sin(frame*.15)*2;
+
   ctx.fillStyle="#ffcf4a";
   ctx.beginPath();
-  ctx.arc(c.x,c.y,12,0,Math.PI*2);
+  ctx.arc(c.x,c.y,12+pulse,0,Math.PI*2);
   ctx.fill();
 
   ctx.strokeStyle="#efa52b";
   ctx.lineWidth=3;
   ctx.stroke();
 
-  if(Math.abs(player.x+20-c.x)<30&&
-     Math.abs(player.y+25-c.y)<35){
+  ctx.fillStyle="#fff5bd";
+  ctx.font="bold 13px sans-serif";
+  ctx.fillText("★",c.x-6,c.y+5);
+
+  if(
+   player.x+player.w>c.x-12&&
+   player.x<c.x+12&&
+   player.y+player.h>c.y-12&&
+   player.y<c.y+12
+  ){
    c.collected=true;
    coins++;
+   score+=10;
+
    $("coins").textContent=coins;
+   $("score").textContent=score;
+
+   makeParticles(c.x,c.y,"#ffcf4a",7);
   }
  });
 
  coinItems=coinItems.filter(c=>c.x>-20&&!c.collected);
 }
 
+function drawParticles(){
+ particles.forEach(p=>{
+  p.x+=p.vx;
+  p.y+=p.vy;
+  p.vy+=.2;
+  p.life--;
+
+  ctx.globalAlpha=Math.max(0,p.life/30);
+  ctx.fillStyle=p.color;
+  ctx.fillRect(p.x,p.y,6,6);
+ });
+
+ ctx.globalAlpha=1;
+ particles=particles.filter(p=>p.life>0);
+}
+
 function update(){
- ctx.clearRect(0,0,800,400);
- background();
+ ctx.clearRect(0,0,W,H);
 
  if(running){
   frame++;
@@ -395,56 +565,102 @@ function update(){
    $("score").textContent=score;
   }
 
-  speed=Math.min(5+score/250,12);
+  speed=Math.min(5+score/500,11);
+
+  // ステージ進行
+  let newStage=Math.floor(score/300)+1;
+  if(newStage!==stage){
+   stage=newStage;
+   makeParticles(400,150,"#ffffff",20);
+  }
+
   spawn();
 
-  let oldBottom=player.y+player.h;
-
-  player.vy+=0.7;
+  // プレイヤーの移動
+  player.vy+=.72;
   player.y+=player.vy;
   player.grounded=false;
 
-  let inHole=holes.some(h=>
-   player.x+player.w-5>h.x+5&&
-   player.x+5<h.x+h.w-5
-  );
-
-  if(player.vy>=0&&oldBottom<=340&&
-     player.y+player.h>=340&&!inHole){
-   player.y=340-player.h;
-   player.vy=0;
-   player.grounded=true;
-  }
-
+  // 穴の移動
   holes.forEach(h=>h.x-=speed);
   holes=holes.filter(h=>h.x+h.w>0);
 
+  // 地面に着地できるか
+  const oldBottom=player.y+player.h-player.vy;
+  const bottom=player.y+player.h;
+
+  const inHole=holes.some(h=>
+   player.x+player.w-5>h.x+4&&
+   player.x+5<h.x+h.w-4
+  );
+
+  if(player.vy>=0&&
+     oldBottom<=GROUND&&
+     bottom>=GROUND&&
+     !inHole){
+
+   player.y=GROUND-player.h;
+   player.vy=0;
+   player.jumps=0;
+   player.grounded=true;
+  }
+
+  // オブジェクト更新
   drawPlatforms();
   drawEnemies();
   drawCoins();
 
-  if(player.y>410){
+  if(player.y>H+30){
    endGame();
   }
  }
 
+ background();
+ drawParticles();
  drawPlayer();
 
- if(!running){
-  ctx.fillStyle="#65436e";
-  ctx.textAlign="center";
-  ctx.font="bold 32px sans-serif";
-  ctx.fillText(over?"GAME OVER!":"EMO RUN PLUS!",400,165);
+ // 画面中央のスコア
+ ctx.textAlign="center";
 
-  ctx.font="18px sans-serif";
+ ctx.fillStyle="rgba(255,255,255,.85)";
+ ctx.beginPath();
+ ctx.roundRect(325,12,150,48,18);
+ ctx.fill();
+
+ ctx.fillStyle="#ed5b9b";
+ ctx.font="bold 25px sans-serif";
+ ctx.fillText("⭐ "+score,400,44);
+
+ // ステージ表示
+ ctx.fillStyle="#65436e";
+ ctx.font="bold 15px sans-serif";
+ ctx.fillText("STAGE "+stage,400,82);
+
+ if(!running){
+  ctx.fillStyle="rgba(255,255,255,.72)";
+  ctx.fillRect(0,115,W,190);
+
+  ctx.fillStyle="#65436e";
+  ctx.font="bold 38px sans-serif";
   ctx.fillText(
-   over?"SCORE: "+score:"ボタンを押してスタート！",
-   400,205
+   over?"GAME OVER!":"EMO RUN PLUS 2.0",
+   400,185
   );
 
-  ctx.textAlign="left";
+  ctx.font="bold 20px sans-serif";
+  ctx.fillText(
+   over?"SCORE: "+score+"   BEST: "+best:
+   "ボタンを押してスタート！",
+   400,225
+  );
+
+  if(over){
+   ctx.font="16px sans-serif";
+   ctx.fillText("もう一度挑戦しよう！",400,260);
+  }
  }
 
+ ctx.textAlign="left";
  requestAnimationFrame(update);
 }
 
