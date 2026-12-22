@@ -5,8 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EMO RUN PLUS 3.0</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
  margin:0;
  padding:12px;
@@ -15,7 +17,9 @@ body{
  font-family:sans-serif;
  text-align:center;
 }
-h1{font-size:26px;margin:10px}
+
+h1{font-size:26px}
+
 .game{
  width:min(96vw,900px);
  margin:auto;
@@ -24,25 +28,33 @@ h1{font-size:26px;margin:10px}
  border-radius:20px;
  box-shadow:0 6px 20px #d8b9e6;
 }
+
 canvas{
  display:block;
  width:100%;
  border-radius:12px;
  touch-action:manipulation;
 }
+
 .hud{
  display:grid;
  grid-template-columns:repeat(3,1fr);
  gap:7px;
  padding:12px 3px;
 }
+
 .stat{
  background:#fff0f8;
  padding:9px 2px;
  border-radius:12px;
  font-weight:bold;
 }
-.stat span{font-size:22px;color:#ed5b9b}
+
+.stat span{
+ font-size:22px;
+ color:#ed5b9b;
+}
+
 button{
  border:0;
  border-radius:30px;
@@ -51,7 +63,9 @@ button{
  padding:14px 32px;
  font-size:18px;
  font-weight:bold;
+ cursor:pointer;
 }
+
 .help{
  font-size:13px;
  padding:12px;
@@ -59,11 +73,13 @@ button{
 }
 </style>
 </head>
+
 <body>
 
 <h1>🌈 EMO RUN PLUS 3.0 🌈</h1>
 
 <div class="game">
+
 <canvas id="game" width="800" height="450"></canvas>
 
 <div class="hud">
@@ -75,10 +91,11 @@ button{
 <button id="start">ゲームスタート！</button>
 
 <div class="help">
-SPACE・↑・タップ：ジャンプ<br>
-空中でもう一度押す：二段ジャンプ！<br>
-敵を踏みつけて倒そう！穴に注意！
+ SPACE・↑・画面タップ：ジャンプ<br>
+ 空中でもう一度押す：二段ジャンプ！<br>
+ 敵を踏みつけて倒そう！穴に注意！
 </div>
+
 </div>
 
 <script>
@@ -101,11 +118,8 @@ let stage=1;
 let best=Number(localStorage.getItem("emoBest")||0);
 
 const player={
- x:120,y:315,
- w:42,h:55,
- vy:0,
- jumps:0,
- maxJumps:2,
+ x:120,y:315,w:42,h:55,
+ vy:0,jumps:0,
  grounded:true
 };
 
@@ -116,16 +130,17 @@ let coinItems=[];
 let particles=[];
 let clouds=[];
 
-for(let i=0;i<7;i++){
+for(let i=0;i<8;i++){
  clouds.push({
-  x:i*150,
-  y:40+Math.random()*100,
+  x:i*130,
+  y:35+Math.random()*100,
   size:.7+Math.random()*.5
  });
 }
 
-// ゲーム初期化
+// 初期化
 function reset(){
+
  frame=0;
  score=0;
  coins=0;
@@ -153,25 +168,23 @@ function reset(){
  $("score").textContent=0;
  $("coins").textContent=0;
  $("kills").textContent=0;
+
  $("start").textContent="プレイ中！";
 }
 
-// スタート
 $("start").onclick=()=>{
  if(!running)reset();
 };
 
 // ジャンプ
 function jump(){
- if(!running)return;
 
+ if(!running)return;
  if(player.jumps>=2)return;
 
- if(player.jumps===0){
-  player.vy=-15;
- }else{
-  player.vy=-17;
+ player.vy=player.jumps===0?-15:-17;
 
+ if(player.jumps===1){
   makeParticles(
    player.x+20,
    player.y+25,
@@ -186,13 +199,14 @@ function jump(){
 
 // キーボード
 document.addEventListener("keydown",e=>{
+
  if(e.code==="Space"||e.code==="ArrowUp"){
   e.preventDefault();
   if(!e.repeat)jump();
  }
 });
 
-// スマホ
+// タップ
 canvas.addEventListener("pointerdown",e=>{
  e.preventDefault();
  jump();
@@ -200,6 +214,7 @@ canvas.addEventListener("pointerdown",e=>{
 
 // ゲームオーバー
 function endGame(){
+
  if(!running)return;
 
  running=false;
@@ -215,7 +230,9 @@ function endGame(){
 
 // パーティクル
 function makeParticles(x,y,color,count){
+
  for(let i=0;i<count;i++){
+
   particles.push({
    x,y,
    vx:(Math.random()-.5)*7,
@@ -226,36 +243,38 @@ function makeParticles(x,y,color,count){
  }
 }
 
-// 現在の地面の高さを取得
+// 地面取得
 function groundAt(x){
+
  for(const t of terrain){
+
   if(x>=t.x&&x<=t.x+t.w){
    return t.y;
   }
  }
+
  return null;
 }
 
-// 地形を生成
+// 地形生成
 function generateTerrain(){
+
  let last=terrain[terrain.length-1];
 
  while(last.x+last.w<1050){
 
-  let gap=Math.random()<.65?
+  const gap=Math.random()<.65?
    65+Math.random()*65:0;
 
-  let nextX=last.x+last.w+gap;
+  const nextX=last.x+last.w+gap;
 
-  let heights=[
-   320,345,370,390
-  ];
+  const heights=[320,345,370,390];
 
-  let newY=heights[
+  const newY=heights[
    Math.floor(Math.random()*heights.length)
   ];
 
-  let width=400+Math.random()*250;
+  const width=400+Math.random()*250;
 
   terrain.push({
    x:nextX,
@@ -267,17 +286,18 @@ function generateTerrain(){
  }
 }
 
-// オブジェクト生成
+// 敵と足場とコイン生成
 function spawn(){
 
- // 地形を追加
  generateTerrain();
 
  // 敵
- if(frame%145===0){
+ if(frame%110===0){
+
   let y=groundAt(850);
 
   if(y!==null){
+
    enemies.push({
     x:850,
     y:y-33,
@@ -288,21 +308,23 @@ function spawn(){
   }
  }
 
- // 空中足場
- if(frame%190===0){
+ // 足場
+ if(frame%150===0){
+
   platforms.push({
    x:850,
-   y:195+Math.random()*100,
-   w:140+Math.random()*70,
+   y:190+Math.random()*100,
+   w:150+Math.random()*70,
    h:15
   });
  }
 
  // コイン
- if(frame%55===0){
+ if(frame%45===0){
+
   coinItems.push({
    x:850,
-   y:180+Math.random()*120,
+   y:170+Math.random()*130,
    collected:false
   });
  }
@@ -311,14 +333,14 @@ function spawn(){
 // 背景
 function drawBackground(){
 
- let colors=[
+ const colors=[
   ["#aeeaff","#fff1a6","#a4dca5"],
   ["#ffc9e8","#ffe8a6","#d9b5eb"],
   ["#c6c5ff","#fff1c4","#a9d9ba"],
   ["#a9f0dc","#fff0a6","#80c8b9"]
  ];
 
- let c=colors[(stage-1)%colors.length];
+ const c=colors[(stage-1)%colors.length];
 
  ctx.fillStyle=c[0];
  ctx.fillRect(0,0,W,H);
@@ -331,22 +353,27 @@ function drawBackground(){
 
  // 雲
  clouds.forEach(cloud=>{
+
   ctx.fillStyle="white";
   ctx.beginPath();
+
   ctx.arc(
    cloud.x,cloud.y,
    20*cloud.size,0,Math.PI*2
   );
+
   ctx.arc(
    cloud.x+22*cloud.size,
    cloud.y-10*cloud.size,
    24*cloud.size,0,Math.PI*2
   );
+
   ctx.arc(
    cloud.x+45*cloud.size,
    cloud.y,
    19*cloud.size,0,Math.PI*2
   );
+
   ctx.fill();
 
   if(running){
@@ -355,12 +382,13 @@ function drawBackground(){
   }
  });
 
- // 遠くの山
+ // 山
  ctx.fillStyle=c[2];
  ctx.beginPath();
  ctx.moveTo(0,350);
 
  for(let x=0;x<=800;x+=30){
+
   ctx.lineTo(
    x,
    310+Math.sin((x+frame)/65)*25
@@ -372,21 +400,190 @@ function drawBackground(){
  ctx.fill();
 }
 
-// 地面を描画
+// 地面
 function drawTerrain(){
+
  terrain.forEach(t=>{
+
   ctx.fillStyle="#9be18e";
   ctx.fillRect(t.x,t.y,t.w,H-t.y);
 
   ctx.fillStyle="#58bd70";
   ctx.fillRect(t.x,t.y,t.w,9);
 
-  ctx.fillStyle="#ffffff";
+  ctx.fillStyle="white";
 
   for(let x=t.x+25;x<t.x+t.w;x+=65){
    ctx.fillRect(x,t.y+30,15,4);
   }
  });
+}
+
+// 足場
+function drawPlatforms(){
+
+ platforms.forEach(p=>{
+
+  p.x-=speed;
+
+  ctx.fillStyle="rgba(70,45,80,.2)";
+  ctx.fillRect(p.x+5,p.y+5,p.w,p.h);
+
+  ctx.fillStyle="#a56d43";
+  ctx.fillRect(p.x,p.y,p.w,p.h);
+
+  ctx.fillStyle="#55bd69";
+  ctx.fillRect(p.x,p.y,p.w,7);
+
+  ctx.fillStyle="#d89c69";
+
+  for(let x=p.x+12;x<p.x+p.w-5;x+=28){
+   ctx.fillRect(x,p.y+10,10,3);
+  }
+
+  const oldBottom=player.y+player.h-player.vy;
+  const newBottom=player.y+player.h;
+
+  if(
+   player.vy>=0&&
+   oldBottom<=p.y+5&&
+   newBottom>=p.y&&
+   player.x+player.w>p.x&&
+   player.x<p.x+p.w
+  ){
+
+   player.y=p.y-player.h;
+   player.vy=0;
+   player.jumps=0;
+   player.grounded=true;
+  }
+ });
+
+ platforms=platforms.filter(p=>p.x+p.w>0);
+}
+
+// 敵
+function drawEnemies(){
+
+ enemies.forEach(e=>{
+
+  if(!e.alive)return;
+
+  e.x-=speed;
+
+  // 敵の体
+  ctx.fillStyle="#9c72d8";
+  ctx.beginPath();
+  ctx.roundRect(e.x,e.y,e.w,e.h,12);
+  ctx.fill();
+
+  // 目
+  ctx.fillStyle="white";
+  ctx.beginPath();
+  ctx.arc(e.x+11,e.y+12,5,0,Math.PI*2);
+  ctx.arc(e.x+27,e.y+12,5,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle="#333";
+  ctx.fillRect(e.x+10,e.y+11,3,5);
+  ctx.fillRect(e.x+26,e.y+11,3,5);
+
+  const horizontal=
+   player.x+player.w-5>e.x+5&&
+   player.x+5<e.x+e.w-5;
+
+  const previousBottom=
+   player.y+player.h-player.vy;
+
+  const currentBottom=
+   player.y+player.h;
+
+  const stomp=
+   horizontal&&
+   player.vy>0&&
+   previousBottom<=e.y+9&&
+   currentBottom>=e.y;
+
+  const sideHit=
+   horizontal&&
+   player.y+player.h>e.y+9&&
+   player.y<e.y+e.h;
+
+  if(stomp){
+
+   e.alive=false;
+
+   player.y=e.y-player.h;
+   player.vy=-15;
+   player.jumps=1;
+   player.grounded=false;
+
+   kills++;
+   score+=50;
+
+   $("kills").textContent=kills;
+   $("score").textContent=score;
+
+   makeParticles(e.x+19,e.y,"#d6a2ff",15);
+
+  }else if(sideHit){
+
+   endGame();
+  }
+ });
+
+ enemies=enemies.filter(e=>e.x>-60&&e.alive);
+}
+
+// コイン
+function drawCoins(){
+
+ coinItems.forEach(c=>{
+
+  c.x-=speed;
+
+  if(c.collected)return;
+
+  ctx.fillStyle="#ffcf4a";
+  ctx.beginPath();
+
+  ctx.arc(
+   c.x,c.y,
+   12+Math.sin(frame*.15)*2,
+   0,Math.PI*2
+  );
+
+  ctx.fill();
+
+  ctx.strokeStyle="#efa52b";
+  ctx.lineWidth=3;
+  ctx.stroke();
+
+  ctx.fillStyle="white";
+  ctx.font="bold 13px sans-serif";
+  ctx.fillText("★",c.x-6,c.y+5);
+
+  if(
+   player.x+player.w>c.x-12&&
+   player.x<c.x+12&&
+   player.y+player.h>c.y-12&&
+   player.y<c.y+12
+  ){
+
+   c.collected=true;
+   coins++;
+   score+=10;
+
+   $("coins").textContent=coins;
+   $("score").textContent=score;
+
+   makeParticles(c.x,c.y,"#ffcf4a",8);
+  }
+ });
+
+ coinItems=coinItems.filter(
+  c=>c.x>-20&&!c.collected
+ );
 }
 
 // プレイヤー
@@ -395,7 +592,6 @@ function drawPlayer(){
  const x=player.x;
  const y=player.y;
 
- // 体
  ctx.fillStyle="#ff91bd";
  ctx.beginPath();
  ctx.roundRect(x,y,player.w,player.h,14);
@@ -425,183 +621,19 @@ function drawPlayer(){
  ctx.lineTo(x+35,y+57);
  ctx.stroke();
 
- // 二段ジャンプ表示
  if(player.jumps===1&&!player.grounded){
+
   ctx.fillStyle="white";
   ctx.font="bold 13px sans-serif";
   ctx.fillText("DOUBLE!",x-5,y-12);
  }
 }
 
-// 敵
-function drawEnemies(){
-
- enemies.forEach(e=>{
-  if(!e.alive)return;
-
-  e.x-=speed;
-
-  ctx.fillStyle="#9c72d8";
-  ctx.beginPath();
-  ctx.roundRect(e.x,e.y,e.w,e.h,12);
-  ctx.fill();
-
-  ctx.fillStyle="white";
-  ctx.beginPath();
-  ctx.arc(e.x+11,e.y+12,5,0,Math.PI*2);
-  ctx.arc(e.x+27,e.y+12,5,0,Math.PI*2);
-  ctx.fill();
-
-  ctx.fillStyle="#333";
-  ctx.fillRect(e.x+10,e.y+11,3,5);
-  ctx.fillRect(e.x+26,e.y+11,3,5);
-
-  const horizontal=
-   player.x+player.w-5>e.x+5&&
-   player.x+5<e.x+e.w-5;
-
-  const previousBottom=
-   player.y+player.h-player.vy;
-
-  const currentBottom=
-   player.y+player.h;
-
-  // 踏みつけ判定
-  const stomp=
-   horizontal&&
-   player.vy>0&&
-   previousBottom<=e.y+9&&
-   currentBottom>=e.y;
-
-  const sideHit=
-   horizontal&&
-   player.y+player.h>e.y+9&&
-   player.y<e.y+e.h;
-
-  if(stomp){
-
-   e.alive=false;
-
-   player.y=e.y-player.h;
-   player.vy=-15;
-
-   // 踏んだ後は空中ジャンプを1回残す
-   player.jumps=1;
-   player.grounded=false;
-
-   kills++;
-   score+=50;
-
-   $("kills").textContent=kills;
-   $("score").textContent=score;
-
-   makeParticles(
-    e.x+19,e.y,"#d6a2ff",15
-   );
-
-  }else if(sideHit){
-   endGame();
-  }
- });
-
- enemies=enemies.filter(e=>e.x>-60&&e.alive);
-}
-
-// 空中足場
-function drawPlatforms(){
-
- platforms.forEach(p=>{
-  p.x-=speed;
-
-  ctx.fillStyle="rgba(70,45,80,.2)";
-  ctx.fillRect(p.x+5,p.y+5,p.w,p.h);
-
-  ctx.fillStyle="#a56d43";
-  ctx.fillRect(p.x,p.y,p.w,p.h);
-
-  ctx.fillStyle="#55bd69";
-  ctx.fillRect(p.x,p.y,p.w,7);
-
-  ctx.fillStyle="#d89c69";
-
-  for(let x=p.x+12;x<p.x+p.w-5;x+=28){
-   ctx.fillRect(x,p.y+10,10,3);
-  }
-
-  const oldBottom=
-   player.y+player.h-player.vy;
-
-  const newBottom=
-   player.y+player.h;
-
-  if(
-   player.vy>=0&&
-   oldBottom<=p.y+5&&
-   newBottom>=p.y&&
-   player.x+player.w>p.x&&
-   player.x<p.x+p.w
-  ){
-   player.y=p.y-player.h;
-   player.vy=0;
-   player.jumps=0;
-   player.grounded=true;
-  }
- });
-
- platforms=platforms.filter(p=>p.x+p.w>0);
-}
-
-// コイン
-function drawCoins(){
-
- coinItems.forEach(c=>{
-  c.x-=speed;
-
-  if(c.collected)return;
-
-  ctx.fillStyle="#ffcf4a";
-  ctx.beginPath();
-  ctx.arc(
-   c.x,c.y,
-   12+Math.sin(frame*.15)*2,
-   0,Math.PI*2
-  );
-  ctx.fill();
-
-  ctx.strokeStyle="#efa52b";
-  ctx.lineWidth=3;
-  ctx.stroke();
-
-  ctx.fillStyle="white";
-  ctx.font="bold 13px sans-serif";
-  ctx.fillText("★",c.x-6,c.y+5);
-
-  if(
-   player.x+player.w>c.x-12&&
-   player.x<c.x+12&&
-   player.y+player.h>c.y-12&&
-   player.y<c.y+12
-  ){
-   c.collected=true;
-   coins++;
-   score+=10;
-
-   $("coins").textContent=coins;
-   $("score").textContent=score;
-
-   makeParticles(c.x,c.y,"#ffcf4a",8);
-  }
- });
-
- coinItems=coinItems.filter(
-  c=>c.x>-20&&!c.collected
- );
-}
-
-// エフェクト
+// パーティクル
 function drawParticles(){
 
  particles.forEach(p=>{
+
   p.x+=p.vx;
   p.y+=p.vy;
   p.vy+=.2;
@@ -617,14 +649,13 @@ function drawParticles(){
  particles=particles.filter(p=>p.life>0);
 }
 
-// 地面の着地判定
+// 地面の着地
 function checkGround(){
 
  const oldBottom=
   player.y+player.h-player.vy;
 
- const bottom=
-  player.y+player.h;
+ const bottom=player.y+player.h;
 
  for(const t of terrain){
 
@@ -635,6 +666,7 @@ function checkGround(){
    oldBottom<=t.y&&
    bottom>=t.y
   ){
+
    player.y=t.y-player.h;
    player.vy=0;
    player.jumps=0;
@@ -649,20 +681,20 @@ function update(){
 
  ctx.clearRect(0,0,W,H);
 
+ // 背景を最初に描画
+ drawBackground();
+
  if(running){
 
   frame++;
 
-  // スコア
   if(frame%5===0){
    score++;
    $("score").textContent=score;
   }
 
-  // スピードアップ
   speed=Math.min(5+score/500,11);
 
-  // ステージ
   let newStage=Math.floor(score/500)+1;
 
   if(newStage!==stage){
@@ -670,40 +702,42 @@ function update(){
    makeParticles(400,150,"#ffffff",25);
   }
 
-  // 地形と障害物生成
   spawn();
 
-  // オブジェクトを移動
+  // 地面移動
   terrain.forEach(t=>t.x-=speed);
   terrain=terrain.filter(t=>t.x+t.w>0);
 
-  // プレイヤーの物理処理
+  // プレイヤー
   player.vy+=.72;
   player.y+=player.vy;
-
   player.grounded=false;
 
   // 着地
   checkGround();
 
-  // オブジェクト
+  if(player.y>H+30){
+   endGame();
+  }
+
+  // 描画
+  drawTerrain();
   drawPlatforms();
   drawEnemies();
   drawCoins();
 
-  // 落下
-  if(player.y>H+30){
-   endGame();
-  }
+ }else{
+
+  drawTerrain();
  }
 
- // 描画順
- drawBackground();
- drawTerrain();
+ // エフェクト
  drawParticles();
+
+ // プレイヤー
  drawPlayer();
 
- // 中央スコア
+ // スコア表示
  ctx.textAlign="center";
 
  ctx.fillStyle="rgba(255,255,255,.9)";
@@ -719,7 +753,7 @@ function update(){
  ctx.font="bold 15px sans-serif";
  ctx.fillText("STAGE "+stage,400,82);
 
- // ゲーム画面
+ // スタート・ゲームオーバー
  if(!running){
 
   ctx.fillStyle="rgba(255,255,255,.78)";
